@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FreshFarm Spare Parts</title>
+
+<style>
+
+:root{
+--main:#2e4a9e;
+--green:#27ae60;
+--yellow:#f39c12;
+--red:#e74c3c;
+--bg:#f5f7fb;
+--card:#ffffff;
+}
+
+*{box-sizing:border-box}
+
+body{
+font-family:Segoe UI, Tahoma;
+background:var(--bg);
+margin:0;
+}
+
+/* HEADER */
+
+header{
+background:var(--main);
+color:white;
+padding:18px;
+display:flex;
+align-items:center;
+justify-content:center;
+position:relative;
+box-shadow:0 3px 8px rgba(0,0,0,0.15);
+}
+
+.logoBox{
+position:absolute;
+right:20px;
+}
+
+.logo{
+width:55px;
+height:55px;
+object-fit:contain;
+background:white;
+padding:5px;
+border-radius:10px;
+}
+
+.title{
+font-size:22px;
+font-weight:bold;
+}
+
+/* CONTAINER */
+
+.container{
+max-width:1000px;
+margin:auto;
+padding:25px 20px;
+}
+
+/* CARD */
+
+.section{
+background:var(--card);
+padding:20px;
+border-radius:14px;
+box-shadow:0 5px 15px rgba(0,0,0,0.06);
+margin-bottom:20px;
+}
+
+/* INPUT */
+
+input{
+width:100%;
+padding:13px;
+border-radius:10px;
+border:1px solid #ddd;
+font-size:15px;
+margin-bottom:12px;
+transition:.2s;
+}
+
+input:focus{
+outline:none;
+border-color:var(--main);
+}
+
+/* BUTTONS */
+
+.lowStockBtn{
+width:100%;
+padding:12px;
+border:none;
+border-radius:10px;
+background:var(--red);
+color:white;
+font-size:15px;
+cursor:pointer;
+margin-bottom:10px;
+transition:.2s;
+}
+
+.lowStockBtn:hover{
+opacity:.9;
+}
+
+.originalBtn{
+background:var(--main);
+}
+
+/* MACHINE LIST */
+
+.machine{
+background:#f9f9ff;
+padding:12px;
+margin:6px 0;
+border-radius:10px;
+cursor:pointer;
+transition:.2s;
+}
+
+.machine:hover{
+background:#eef2ff;
+}
+
+.machine.active{
+border-right:4px solid var(--main);
+background:#eef2ff;
+}
+
+/* CATEGORY BUTTONS */
+
+.buttons{
+margin-bottom:15px;
+display:none;
+}
+
+.buttons button{
+padding:9px 14px;
+margin:4px;
+border:none;
+border-radius:8px;
+background:var(--main);
+color:white;
+cursor:pointer;
+font-size:14px;
+}
+
+button.active{
+background:#16a085;
+}
+
+/* RESULT */
+
+.result{
+background:var(--card);
+padding:20px;
+border-radius:14px;
+box-shadow:0 5px 15px rgba(0,0,0,0.06);
+min-height:200px;
+}
+
+.item{
+background:#fafbff;
+padding:15px;
+border-radius:10px;
+margin-bottom:10px;
+border:1px solid #eee;
+}
+
+.green{color:var(--green);font-weight:bold;}
+.yellow{color:var(--yellow);font-weight:bold;}
+.red{color:var(--red);font-weight:bold;}
+
+/* FOOTER */
+
+.footer{
+margin-top:40px;
+padding:15px;
+text-align:center;
+color:#2e4a9e;
+font-weight:bold;
+background:white;
+box-shadow:0 -2px 6px rgba(0,0,0,0.05);
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+<div class="title">FreshFarm Spare Parts</div>
+<div class="logoBox">
+<img src="assets/logo.png" class="logo"
+onerror="this.src='https://via.placeholder.com/150x150.png?text=FreshFarm'">
+</div>
+</header>
+
+<div class="container">
+
+<div class="section">
+<input id="search" placeholder="اكتب اسم الماكينة...">
+<input id="partSearch" placeholder="ابحث برقم البلية أو السير أو الاويل سيل...">
+
+<button class="lowStockBtn" onclick="showLowStock()">عرض القطع الناقصة فقط</button>
+<button class="lowStockBtn originalBtn" onclick="showOriginalOrders()">عرض طلبيات Original</button>
+
+<div id="machineList"></div>
+</div>
+
+<div class="buttons" id="buttons">
+<button onclick="showData('belt')" id="beltBtn">السيور</button>
+<button onclick="showData('bearing')" id="bearingBtn">البلي</button>
+<button onclick="showData('oil')" id="oilBtn">الاويل سيل</button>
+<button onclick="showData('valve')" id="valveBtn">البلفات</button>
+<button onclick="showPlate()" id="plateBtn">Name Plate</button>
+</div>
+
+<div class="result" id="result">
+ابحث عن ماكينة للبدء
+</div>
+
+</div>
+
+<div class="footer">
+M.D40
+</div>
+
+<script>
+
+/* ====== نفس الجافاسكريبت بالكامل بدون حذف أي حاجة ====== */
+
+const URL="https://opensheet.elk.sh/1-ZlDaIP0OxyFswn6pvkWFBa7PakAMlEu4uaFwS1agRI/ورقة1"
+
+let rawData=[]
+let machines=[]
+let selected=""
+
+function fixColumns(data){
+return data.map(row=>({
+...row,
+oil: row["oil seal"],
+"oil stock": row["oil seal stock"],
+"oil recommended": row["oil seal recommended"]
+}))
+}
+
+function normalize(text){
+return text?.toString().toLowerCase().trim() || ""
+}
+
+async function load(){
+try{
+const res=await fetch(URL)
+rawData=fixColumns(await res.json())
+machines=[...new Set(rawData.map(r=>r["machine name"]).filter(Boolean))]
+}catch(e){
+document.getElementById("result").innerHTML="خطأ في تحميل البيانات"
+}
+}
+
+load()
+setInterval(load,10000)
+setInterval(load,2000)
+
+/* البحث بالماكينة */
+document.getElementById("search").addEventListener("input",function(){
+
+let val=normalize(this.value)
+let list=document.getElementById("machineList")
+
+list.innerHTML=""
+document.getElementById("buttons").style.display="none"
+
+if(!val)return
+
+let filtered=machines.filter(name=>normalize(name).includes(val))
+
+if(filtered.length==0){
+list.innerHTML="<div>لا يوجد نتائج</div>"
+return
+}
+
+filtered.forEach(name=>{
+
+let div=document.createElement("div")
+div.className="machine"
+div.innerText=name
+
+div.onclick=function(){
+document.querySelectorAll(".machine").forEach(m=>m.classList.remove("active"))
+div.classList.add("active")
+selected=name
+document.getElementById("buttons").style.display="block"
+document.getElementById("result").innerHTML="اختر نوع البيانات"
+}
+
+list.appendChild(div)
+
+})
+
+})
+
+/* البحث برقم القطعة */
+document.getElementById("partSearch").addEventListener("input",function(){
+
+let val=normalize(this.value)
+
+if(!val){
+document.getElementById("result").innerHTML=""
+return
+}
+
+let html=""
+
+rawData.forEach(row=>{
+
+if(
+normalize(row["bearing"]).includes(val) ||
+normalize(row["belt"]).includes(val) ||
+normalize(row["oil"]).includes(val) ||
+normalize(row["valve"]).includes(val)
+){
+
+html+=`
+<div class="item">
+الماكينة: ${row["machine name"]}<br>
+السير: ${row["belt"]}<br>
+البلي: ${row["bearing"]}<br>
+الاويل سيل: ${row["oil"]}<br>
+الفالف: ${row["valve"]}
+</div>`
+}
+
+})
+
+document.getElementById("result").innerHTML=html||"لا يوجد نتائج"
+
+})
+
+/* عرض الناقص */
+function showLowStock(){
+
+let html=""
+
+rawData.forEach(row=>{
+
+if(
+parseInt(row["belt stock"]) < parseInt(row["belt recommended"]) ||
+parseInt(row["bearing stock"]) < parseInt(row["bearing recommended"]) ||
+parseInt(row["oil stock"]) < parseInt(row["oil recommended"]) ||
+parseInt(row["valve stock"]) < parseInt(row["valve recommended"])
+){
+
+html+=`
+<div class="item">
+${row["machine name"]}<br>
+السير: ${row["belt"]} (${row["belt stock"]}/${row["belt recommended"]})<br>
+البلي: ${row["bearing"]} (${row["bearing stock"]}/${row["bearing recommended"]})<br>
+الاويل سيل: ${row["oil"]} (${row["oil stock"]}/${row["oil recommended"]})<br>
+الفالف: ${row["valve"]} (${row["valve stock"]}/${row["valve recommended"]})
+</div>`
+}
+
+})
+
+document.getElementById("result").innerHTML=html||"لا يوجد نقص"
+
+}
+
+/* Original Orders */
+function showOriginalOrders(){
+
+if(!selected){
+document.getElementById("result").innerHTML="اختر ماكينة أولاً"
+return
+}
+
+let rows=rawData.filter(r=>r["machine name"]==selected)
+
+let html=""
+let totalQty=0
+let hasOrders=false
+
+rows.forEach(row=>{
+let order=(row["original order"]||"").trim()
+let qty=parseInt(row["original order qty"])||0
+
+if(order!=="" && qty>0){
+hasOrders=true
+totalQty+=qty
+html+=`
+<div class="item">
+<div style="font-weight:bold;color:#2e4a9e">${order}</div>
+الكمية المطلوبة: ${qty}
+</div>`
+}
+})
+
+if(!hasOrders){
+html="لا يوجد طلبيات Original لهذه الماكينة"
+}else{
+html+=`
+<div style="margin-top:15px;font-weight:bold;color:#2e4a9e">
+إجمالي الكمية المطلوبة: ${totalQty}
+</div>`
+}
+
+let file="plates/"+encodeURIComponent(selected)+".png"
+let img=new Image()
+img.src=file
+img.style.maxWidth="100%"
+img.style.borderRadius="10px"
+img.style.marginTop="20px"
+
+img.onload=function(){
+let result=document.getElementById("result")
+result.innerHTML=html
+result.appendChild(img)
+}
+
+img.onerror=function(){
+document.getElementById("result").innerHTML=html
+}
+
+}
+
+function activate(id){
+document.querySelectorAll("button").forEach(b=>b.classList.remove("active"))
+if(id) document.getElementById(id).classList.add("active")
+}
+
+function status(stock,req){
+stock=parseInt(stock)||0
+req=parseInt(req)||0
+if(stock==0)return ["نفذ","red"]
+if(stock<req)return ["قليل","yellow"]
+return ["متوفر","green"]
+}
+
+function showData(type){
+
+if(!selected)return
+
+activate(type+"Btn")
+
+let rows=rawData.filter(r=>r["machine name"]==selected)
+
+let html=""
+
+rows.forEach(row=>{
+let name=row[type]||"غير محدد"
+let stock=row[type+" stock"]||0
+let req=row[type+" recommended"]||0
+let s=status(stock,req)
+
+html+=`
+<div class="item">
+المقاس: ${name}<br>
+المخزن: ${stock}<br>
+المطلوب: ${req}<br>
+<span class="${s[1]}">${s[0]}</span>
+</div>`
+})
+
+document.getElementById("result").innerHTML=html||"لا يوجد بيانات"
+}
+
+function showPlate(){
+
+if(!selected)return
+
+activate("plateBtn")
+
+let result=document.getElementById("result")
+result.innerHTML="جاري تحميل الصورة..."
+
+let file="plates/"+encodeURIComponent(selected)+".png"
+
+let img=new Image()
+img.src=file
+img.style.maxWidth="100%"
+img.style.borderRadius="10px"
+img.style.marginTop="10px"
+
+img.onload=function(){
+result.innerHTML=""
+result.appendChild(img)
+}
+
+img.onerror=function(){
+result.innerHTML="<span class='red'>لا يوجد Name Plate</span>"
+}
+
+}
+
+</script>
+
+<script>
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("service-worker.js")
+    .then(() => console.log("Offline Ready ✅"))
+    .catch(() => console.log("SW Failed"));
+}
+</script>
+
+</body>
+</html>
